@@ -12,19 +12,51 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
-A lightweight, cross-platform desktop launcher for running multiple isolated **Claude.ai** and **ChatGPT.com** accounts side-by-side without logging in and out. Each profile opens in its own clean app-style Chromium window with a separate local session directory under `~/.multichat-profiles/`.
+<p align="center">
+  A lightweight, zero-dependency desktop launcher for managing multiple isolated <strong>Claude.ai</strong> and <strong>ChatGPT.com</strong> accounts side-by-side without logging in and out. Each profile opens in its own app-style Chromium window backed by a separate local directory under <code>~/.multichat-profiles/</code>.
+</p>
+
+<!--
+<p align="center">
+  <img src="assets/screenshot.png" alt="MultiChat launcher window" width="760">
+</p>
+<p align="center">
+  <img src="assets/demo.gif" alt="MultiChat quick demo" width="760">
+</p>
+-->
+
+---
+
+## Quick Start
+
+### 1. Linux
+```bash
+git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh
+```
+
+### 2. macOS
+```bash
+git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh
+```
+
+### 3. Windows (PowerShell)
+```powershell
+git clone https://github.com/nitinsingh2006/MultiChat.git; cd MultiChat; .\setup.ps1; .\run.bat
+```
+
+> **Disclaimer:** *Unofficial tool, not affiliated with Anthropic or OpenAI. Intended for separate legitimate accounts (personal, college, project) — do not use for quota pooling, sharing, or bypassing rate limits.*
 
 ---
 
 ## Features
 
-- **Isolated Sessions:** Stay permanently signed into separate Personal, College, Project, or Team accounts for both **Claude.ai** and **ChatGPT.com**.
-- **Zero External Dependencies:** Built with Python 3.9+ standard library (`tkinter`, `json`, `subprocess`, `pathlib`, `shutil`, `dataclasses`, `unittest`).
-- **Auto Browser Detection:** Finds **Google Chrome**, **Brave**, **Chromium**, or **Microsoft Edge** automatically (with a manual file picker fallback).
-- **Custom Profile Labels:** Create 1–20 profiles and rename them anytime (saved atomically to `config.json`).
-- **Clean Controls:** Launch `Claude` or `ChatGPT`, graceful `Stop` / `Stop All`, `Clear Cache` (keeps logins intact), and confirmation-gated `Reset` (only affects that single profile).
-- **Safety & Reliability:** Automatic stale `Singleton*` lock cleanup, exit protection when profiles are running, and a RAM warning above 4 concurrent profiles.
-- **Local Prompt Scratchpad:** Built-in `Notes` panel for quickly copying context or prompts across profiles (stored locally only).
+- **Isolated Sessions:** Open **Claude.ai** (`https://claude.ai`) and **ChatGPT.com** (`https://chatgpt.com`) in standalone `--app=` windows with separate `--user-data-dir` profile directories under `~/.multichat-profiles/`.
+- **Zero External Dependencies:** Pure Python 3.9+ standard library (`tkinter`, `json`, `subprocess`, `pathlib`, `shutil`, `dataclasses`, `tempfile`, `unittest`).
+- **Auto Browser Detection:** Detects **Google Chrome**, **Brave**, **Chromium**, and **Microsoft Edge** in priority order, with a manual executable picker fallback if none is found.
+- **Profile Management:** Create/sync `1–20` profiles, edit custom labels (saved atomically via temp file + `os.replace` to `config.json`), and see live `● Running` / `○ Stopped` status indicators.
+- **Safe Maintenance Controls:** Graceful `Stop` / `Stop All`, `Clear Cache` (deletes only browser cache directories while keeping cookies/logins intact), and confirmation-gated single-profile `Reset`.
+- **Reliability & Warnings:** Automatic stale `SingletonLock` / `SingletonSocket` / `SingletonCookie` cleanup before relaunch, Linux Wayland X11 fallback flag when `DISPLAY` is set, exit prompt if profiles are running, and a RAM warning above 4 concurrent profiles.
+- **Local Prompt Scratchpad:** Built-in `Notes` dialog stored locally at `~/.multichat-profiles/scratchpad.txt` for copying prompts or context across profiles.
 
 > **Transparency:** MultiChat only isolates local browser profiles. Cloud-stored chats on Claude.ai and ChatGPT.com remain strictly separate per account.
 
@@ -38,48 +70,46 @@ A lightweight, cross-platform desktop launcher for running multiple isolated **C
   - Linux (Arch): `sudo pacman -S tk`
   - macOS: `brew install python-tk` (or the python.org installer)
   - Windows: official Python installer (enable **tcl/tk and IDLE**)
-- At least one Chromium-based browser: **Google Chrome**, **Brave**, **Chromium**, or **Microsoft Edge**.
+- A Chromium-based browser: **Google Chrome**, **Brave**, **Chromium**, or **Microsoft Edge**.
 
 ---
 
-## Quick Start (One-Command Clone + Setup + Run)
+## Testing Status
 
-### Linux
-```bash
-git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh
-```
+**Tested on Linux (Ubuntu). Real-device testing on Windows and macOS is still pending.**
 
-### macOS
-```bash
-git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh
-```
-
-### Windows (PowerShell)
-```powershell
-git clone https://github.com/nitinsingh2006/MultiChat.git; cd MultiChat; .\setup.ps1; .\run.bat
-```
+Unit tests run automatically on Ubuntu via GitHub Actions across Python `3.11` and `3.12`. If you test on Windows or macOS, please report your results in an issue or PR — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
 ## How to Use
 
 1. Launch **MultiChat** from your Desktop shortcut (or run `./run.sh` / `.\run.bat`).
-2. Set the number of profiles (`1–20`) and click **Sync**.
-3. Give each profile a clear label (e.g., `Personal`, `College`, `Project A`).
-4. Click **Claude** or **ChatGPT** to open that profile's isolated window and sign in once.
+2. Set the profile count (`1–20`) and click **Sync**.
+3. Rename profiles to keep accounts clear (e.g., `Personal`, `College`, `Project A`).
+4. Click **Claude** or **ChatGPT** to open an isolated window and sign in once.
 5. Use **Stop** (or **Stop All**) to close windows cleanly so sessions flush to disk.
 
 ---
 
 ## Tips
 
-- **RAM Usage:** Each running browser profile uses its own memory. Keep unused profiles stopped when working on lower-RAM machines.
-- **Clear Cache Safely:** Click **Clear Cache** on a stopped profile to free disk space without losing your logins.
-- **Responsible Use:** Use MultiChat legitimately for your own accounts (personal, college, work, or team) in accordance with **Anthropic** and **OpenAI** Terms of Service.
+- **RAM Usage:** Each running profile opens its own browser process. Stop unused profiles on lower-RAM systems.
+- **Cache Cleanup:** Click **Clear Cache** on a stopped profile to free disk space without losing logins.
 - **Credentials:** MultiChat never stores passwords, tokens, or API keys in `config.json` or the repository.
 
 ---
 
+## Contributing
+
+Contributions, bug reports, and Windows/macOS testing notes are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+
 ## License
 
 [MIT](LICENSE)
+
+---
+
+<p align="center">
+  If MultiChat saves you from constant login/logout switching, consider giving it a ⭐ on GitHub!
+</p>
