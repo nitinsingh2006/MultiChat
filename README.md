@@ -16,14 +16,12 @@
   A lightweight, zero-dependency desktop launcher for managing multiple isolated <strong>Claude.ai</strong> and <strong>ChatGPT.com</strong> accounts side-by-side without logging in and out. Each profile opens in its own app-style Chromium window backed by a separate local directory under <code>~/.multichat-profiles/</code>.
 </p>
 
-<!--
 <p align="center">
   <img src="assets/screenshot.png" alt="MultiChat launcher window" width="760">
 </p>
 <p align="center">
   <img src="assets/demo.gif" alt="MultiChat quick demo" width="760">
 </p>
--->
 
 ---
 
@@ -97,6 +95,17 @@ Unit tests run automatically on Ubuntu via GitHub Actions across Python `3.11` a
 - **RAM Usage:** Each running profile opens its own browser process. Stop unused profiles on lower-RAM systems.
 - **Cache Cleanup:** Click **Clear Cache** on a stopped profile to free disk space without losing logins.
 - **Credentials:** MultiChat never stores passwords, tokens, or API keys in `config.json` or the repository.
+
+---
+
+## Troubleshooting
+
+- **"No browser detected" in the header:** MultiChat auto-detects **Google Chrome**, **Brave**, **Chromium**, and **Microsoft Edge**. If none is found in standard locations or on `PATH`, click **Select Browser** in the header (or follow the launch prompt) to pick a Chromium-based executable manually.
+- **Tkinter is missing (`ModuleNotFoundError: No module named 'tkinter'`):** Install your OS Tkinter package before running `setup.sh` / `run.sh` (Ubuntu/Debian: `sudo apt install python3-tk`, Fedora: `sudo dnf install python3-tkinter`, Arch: `sudo pacman -S tk`, macOS: `brew install python-tk`; on Windows, re-run the Python installer with **tcl/tk and IDLE** enabled).
+- **Profile won't reopen after a crash:** MultiChat automatically deletes leftover `SingletonLock`, `SingletonSocket`, and `SingletonCookie` files before relaunching a stopped profile. Make sure the profile shows `○ Stopped` before clicking **Claude** or **ChatGPT** again.
+- **Clear Cache / Reset buttons are disabled:** Both actions are disabled while a profile is running (`● Running`). Click **Stop** first so the browser flushes sessions cleanly, then run **Clear Cache** or **Reset**.
+- **Wayland window freezes or input lag (Linux):** On Wayland sessions where `DISPLAY` is set, MultiChat automatically passes `--ozone-platform=x11` to avoid known Chromium app-mode freeze issues.
+- **`setup.sh` / `setup.ps1` asks to clone first:** Both scripts verify that `launcher.py`, `core.py`, and `.git/` exist in the script directory; clone the repository instead of downloading a single script file.
 
 ---
 
