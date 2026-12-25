@@ -84,12 +84,33 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Dry-run (detect missing deps)
-        shell: ${{ matrix.shell }}
+      - name: Dry-run (PowerShell 5.1)
+        if: matrix.shell == 'powershell'
+        shell: powershell
         run: .\install.ps1 -DryRun
 
-      - name: Run full installer (-Yes) with space path + idempotent re-run
-        shell: ${{ matrix.shell }}
+      - name: Dry-run (pwsh)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: .\install.ps1 -DryRun
+
+      - name: Run full installer (-Yes) with space path + idempotent re-run (PowerShell 5.1)
+        if: matrix.shell == 'powershell'
+        shell: powershell
+        env:
+          MULTICHAT_DIR: C:\Temp\MultiChat Space Test\app
+          MULTICHAT_REF: ${{ github.ref_name }}
+        run: |
+          .\install.ps1 -Yes
+          .\install.ps1 -Yes
+          $desktop = [Environment]::GetFolderPath("Desktop")
+          if (-not (Test-Path (Join-Path $desktop "MultiChat.lnk"))) {
+            throw "Desktop shortcut was not created"
+          }
+
+      - name: Run full installer (-Yes) with space path + idempotent re-run (pwsh)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
         env:
           MULTICHAT_DIR: C:\Temp\MultiChat Space Test\app
           MULTICHAT_REF: ${{ github.ref_name }}
