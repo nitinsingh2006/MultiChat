@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import platform
 import sys
+import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -140,6 +141,16 @@ class ScratchpadDialog:
             font=("TkDefaultFont", 8),
         ).pack(side="right")
 
+        footer = tk.Frame(win, bg=BG_APP, padx=14, pady=10)
+        footer.pack(side="bottom", fill="x")
+
+        _make_button(footer, "Save", self.save, bg=ACCENT_PRIMARY, hover_bg=ACCENT_PRIMARY_HOVER, bold=True).pack(
+            side="left", padx=(0, 8)
+        )
+        _make_button(footer, "Copy All", self.copy_all).pack(side="left", padx=(0, 8))
+        _make_button(footer, "Clear", self.clear_text).pack(side="left")
+        _make_button(footer, "Close", self.close).pack(side="right")
+
         body = tk.Frame(win, bg=BG_APP, padx=14, pady=10)
         body.pack(fill="both", expand=True)
 
@@ -161,16 +172,6 @@ class ScratchpadDialog:
         text.pack(fill="both", expand=True)
         text.insert("1.0", self.manager.load_scratchpad())
         self.text_widget = text
-
-        footer = tk.Frame(win, bg=BG_APP, padx=14, pady=10)
-        footer.pack(fill="x")
-
-        _make_button(footer, "Save", self.save, bg=ACCENT_PRIMARY, hover_bg=ACCENT_PRIMARY_HOVER, bold=True).pack(
-            side="left", padx=(0, 8)
-        )
-        _make_button(footer, "Copy All", self.copy_all).pack(side="left", padx=(0, 8))
-        _make_button(footer, "Clear", self.clear_text).pack(side="left")
-        _make_button(footer, "Close", self.close).pack(side="right")
 
         win.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -714,7 +715,18 @@ class MultiChatApp:
         if not running:
             self.set_status("No profiles are currently running.")
             return
-        count = self.manager.stop_all()
+        self.stop_all_btn.configure(state="disabled", bg=BTN_NEUTRAL, text="Stopping…")
+        self.set_status(f"Stopping {len(running)} running profile(s)…")
+
+        def _worker() -> None:
+            count = self.manager.stop_all()
+            self.root.after(0, lambda: self._on_stop_all_done(count))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_stop_all_done(self, count: int) -> None:
+        if self.stop_all_btn.winfo_exists():
+            self.stop_all_btn.configure(text="Stop All")
         self.set_status(f"Stopped {count} running profile(s).")
         self._refresh_statuses()
 
