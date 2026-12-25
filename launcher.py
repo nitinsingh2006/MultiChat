@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import platform
 import sys
+import queue
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -365,6 +366,8 @@ class MultiChatApp:
     def __init__(self, root: tk.Tk, manager: Optional[ProfileManager] = None) -> None:
         self.root = root
         self.manager = manager or ProfileManager()
+        self._async_queue = queue.Queue()
+        self._async_pending = 0
         self.rows: Dict[int, ProfileRow] = {}
         self.icon_photo: Optional[tk.PhotoImage] = None
         self.status_var = tk.StringVar(value="Ready")
@@ -690,25 +693,80 @@ class MultiChatApp:
             if not proceed:
                 return
 
-        result = self.manager.launch(profile_id, service)
-        if not result.ok:
-            messagebox.showerror(APP_NAME, result.message, parent=self.root)
-            self.set_status(result.message)
-            return
+        row = self.rows.get(profile_id)
+        if row:
+            for button in (row.claude_btn, row.chatgpt_btn):
+                if button.winfo_exists():
+                    button.configure(state="disabled")
+        self.set_status(f"Launching profile #{profile_id}…")
 
-        self.set_status(result.message)
-        self._refresh_statuses()
+        def _done(result, err: Optional[Exception]) -> None:
+            if row:
+                for button in (row.claude_btn, row.chatgpt_btn):
+                    if button.winfo_exists():
+                        button.configure(state="normal")
+            if err is not None:
+                messagebox.showerror(APP_NAME, f"Could not launch profile #{profile_id}:\n{err}", parent=self.root)
+                self.set_status(f"Could not launch profile #{profile_id}.")
+            elif not result.ok:
+                messagebox.showerror(APP_NAME, result.message, parent=self.root)
+                self.set_status(result.message)
+            else:
+                self.set_status(result.message)
+            self._refresh_statuses()
+
+        self._run_async(lambda: self.manager.launch(profile_id, service), _done)
+
+    def _drain_async_queue(self) -> None:
+        while True:
+            try:
+                on_done, result, err = self._async_queue.get_nowait()
+            except queue.Empty:
+                break
+            self._async_pending = max(0, self._async_pending - 1)
+            on_done(result, err)
+        if self._async_pending > 0:
+            try:
+                self.root.after(25, self._drain_async_queue)
+            except tk.TclError:
+                pass
+
+    def _run_async(self, work, on_done) -> None:
+        """Run blocking *work* off the Tkinter main thread and deliver *on_done(result, exc)* via queue."""
+        self._async_pending += 1
+        if self._async_pending == 1:
+            try:
+                self.root.after(25, self._drain_async_queue)
+            except tk.TclError:
+                pass
+
+        def _worker() -> None:
+            result = None
+            err: Optional[Exception] = None
+            try:
+                result = work()
+            except Exception as exc:  # noqa: BLE001
+                err = exc
+            self._async_queue.put((on_done, result, err))
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def stop_profile(self, profile_id: int) -> None:
         profile = self.manager.get_profile(profile_id)
         name = profile.label if profile else f"Profile {profile_id}"
-        try:
-            stopped = self.manager.stop_profile(profile_id)
-        except OSError as exc:
-            messagebox.showerror(APP_NAME, f"Could not stop {name}:\n{exc}", parent=self.root)
-            return
-        self.set_status(f"Stopped {name}." if stopped else f"{name} is already stopped.")
-        self._refresh_statuses()
+        row = self.rows.get(profile_id)
+        if row and row.stop_btn.winfo_exists():
+            row.stop_btn.configure(state="disabled", bg=BTN_NEUTRAL)
+        self.set_status(f"Stopping {name}…")
+
+        def _done(stopped: Optional[bool], err: Optional[Exception]) -> None:
+            if err is not None:
+                messagebox.showerror(APP_NAME, f"Could not stop {name}:\n{err}", parent=self.root)
+            else:
+                self.set_status(f"Stopped {name}." if stopped else f"{name} is already stopped.")
+            self._refresh_statuses()
+
+        self._run_async(lambda: self.manager.stop_profile(profile_id), _done)
 
     def _stop_all(self) -> None:
         running = self.manager.running_profile_ids()
@@ -717,12 +775,7 @@ class MultiChatApp:
             return
         self.stop_all_btn.configure(state="disabled", bg=BTN_NEUTRAL, text="Stopping…")
         self.set_status(f"Stopping {len(running)} running profile(s)…")
-
-        def _worker() -> None:
-            count = self.manager.stop_all()
-            self.root.after(0, lambda: self._on_stop_all_done(count))
-
-        threading.Thread(target=_worker, daemon=True).start()
+        self._run_async(self.manager.stop_all, lambda count, _err: self._on_stop_all_done(count or 0))
 
     def _on_stop_all_done(self, count: int) -> None:
         if self.stop_all_btn.winfo_exists():
@@ -733,18 +786,24 @@ class MultiChatApp:
     def clear_cache(self, profile_id: int) -> None:
         profile = self.manager.get_profile(profile_id)
         name = profile.label if profile else f"Profile {profile_id}"
-        try:
-            removed = self.manager.clear_cache(profile_id)
-        except RuntimeError as exc:
-            messagebox.showwarning(APP_NAME, str(exc), parent=self.root)
+        if self.manager.is_running(profile_id):
+            messagebox.showwarning(APP_NAME, f"Please stop {name} before clearing cache.", parent=self.root)
             return
-        except OSError as exc:
-            messagebox.showerror(APP_NAME, f"Failed to clear cache for {name}:\n{exc}", parent=self.root)
-            return
-        if removed:
-            self.set_status(f"Cleared cache for {name} (logins kept intact).")
-        else:
-            self.set_status(f"Cache is already clean for {name}.")
+        self.set_status(f"Clearing cache for {name}…")
+
+        def _done(removed: Optional[int], err: Optional[Exception]) -> None:
+            if isinstance(err, RuntimeError):
+                messagebox.showwarning(APP_NAME, str(err), parent=self.root)
+                return
+            if err is not None:
+                messagebox.showerror(APP_NAME, f"Failed to clear cache for {name}:\n{err}", parent=self.root)
+                return
+            if removed:
+                self.set_status(f"Cleared cache for {name} (logins kept intact).")
+            else:
+                self.set_status(f"Cache is already clean for {name}.")
+
+        self._run_async(lambda: self.manager.clear_cache(profile_id), _done)
 
     def reset_profile(self, profile_id: int) -> None:
         profile = self.manager.get_profile(profile_id)
@@ -764,12 +823,15 @@ class MultiChatApp:
         if not confirm:
             return
 
-        try:
-            self.manager.reset_profile(profile_id)
-        except (RuntimeError, ValueError, OSError) as exc:
-            messagebox.showerror(APP_NAME, f"Could not reset {name}:\n{exc}", parent=self.root)
-            return
-        self.set_status(f"Reset complete for {name}.")
+        self.set_status(f"Resetting {name}…")
+
+        def _done(_res: object, err: Optional[Exception]) -> None:
+            if err is not None:
+                messagebox.showerror(APP_NAME, f"Could not reset {name}:\n{err}", parent=self.root)
+                return
+            self.set_status(f"Reset complete for {name}.")
+
+        self._run_async(lambda: self.manager.reset_profile(profile_id), _done)
 
     def _refresh_statuses(self) -> None:
         running_ids = set(self.manager.running_profile_ids())
@@ -802,14 +864,22 @@ class MultiChatApp:
             if answer is None:
                 return
             if answer is True:
-                self.manager.stop_all()
+                self.stop_all_btn.configure(state="disabled", bg=BTN_NEUTRAL, text="Stopping…")
+                self.set_status(f"Stopping {len(running)} running profile(s) before exit…")
+                self._run_async(self.manager.stop_all, lambda _res, _err: self._finalize_close())
+                return
+        self._finalize_close()
 
+    def _finalize_close(self) -> None:
         if self._poll_job is not None:
             try:
                 self.root.after_cancel(self._poll_job)
             except tk.TclError:
                 pass
-        self.root.destroy()
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
 
 
 def main() -> int:
