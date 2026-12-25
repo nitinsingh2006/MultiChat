@@ -29,18 +29,29 @@
 
 ### 1. Linux
 ```bash
-git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh
+curl -fsSL https://raw.githubusercontent.com/nitinsingh2006/MultiChat/main/install.sh | bash
 ```
+([view `install.sh`](install.sh))
 
 ### 2. macOS
 ```bash
-git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh
+curl -fsSL https://raw.githubusercontent.com/nitinsingh2006/MultiChat/main/install.sh | bash
 ```
+([view `install.sh`](install.sh))
 
 ### 3. Windows (PowerShell)
 ```powershell
-git clone https://github.com/nitinsingh2006/MultiChat.git; cd MultiChat; .\setup.ps1; .\run.bat
+irm https://raw.githubusercontent.com/nitinsingh2006/MultiChat/main/install.ps1 | iex
 ```
+([view `install.ps1`](install.ps1))
+
+<details>
+<summary>Manual clone + setup</summary>
+
+- **Linux / macOS:** `git clone https://github.com/nitinsingh2006/MultiChat.git && cd MultiChat && bash setup.sh && ./run.sh`
+- **Windows (PowerShell):** `git clone https://github.com/nitinsingh2006/MultiChat.git; cd MultiChat; .\setup.ps1; .\run.bat`
+
+</details>
 
 > **Disclaimer:** *Unofficial tool, not affiliated with Anthropic or OpenAI. Intended for separate legitimate accounts (personal, college, project) — do not use for quota pooling, sharing, or bypassing rate limits.*
 
