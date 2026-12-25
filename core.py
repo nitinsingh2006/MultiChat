@@ -14,6 +14,7 @@ import json
 import ntpath
 import os
 import platform
+import posixpath
 import shutil
 import signal
 import subprocess
@@ -231,8 +232,8 @@ def _macos_candidate_paths() -> List[Tuple[str, str]]:
     ]
     out: List[Tuple[str, str]] = []
     for name, rel in apps:
-        out.append((name, os.path.join("/Applications", rel)))
-        out.append((name, os.path.join(home, "Applications", rel)))
+        out.append((name, posixpath.join("/Applications", rel)))
+        out.append((name, posixpath.join(home, "Applications", rel)))
     return out
 
 
